@@ -204,6 +204,11 @@ only do it if you are rolling back the whole release.
 2. Put `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` into your local `.env` (see `.env.example`). Do **not** commit or share the values.
 3. Run the five migrations above, in order (0001 → 0005).
 4. Promote yourself with the SQL in §4.
+5. In **Authentication → URL Configuration**, set **Site URL** to the site origin and add the auth redirect URLs listed in
+   [student-learning-experience.md](student-learning-experience.md#supabase-auth-redirect-urls):
+   `/reset-password` and `/auth/confirm` for each local port and for the production domain.
+   Without these entries Supabase refuses the `redirectTo` value and the recovery or confirmation link
+   falls back to the Site URL.
 
 ---
 

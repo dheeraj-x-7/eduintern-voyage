@@ -1,6 +1,6 @@
 import type { FormEvent } from 'react'
 import { useEffect, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { AuthCard, FieldLabel, PasswordField } from '@/components/auth/AuthCard'
 import { Input } from '@/components/ui/input'
 import { returnPathFromState } from '@/features/auth/returnPath'
@@ -14,7 +14,7 @@ export function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const navigate = useNavigate()
   const location = useLocation()
-  const { signIn } = useAuth()
+  const { user, signIn } = useAuth()
 
   // Return the student to the protected material (or page) they asked for.
   const returnTo = returnPathFromState(location.state) ?? '/dashboard'
@@ -41,6 +41,12 @@ export function LoginPage() {
     } finally {
       setIsSubmitting(false)
     }
+  }
+
+  // An active session never needs the sign-in form. The validated return path
+  // keeps the destination the visitor originally asked for.
+  if (user) {
+    return <Navigate to={returnTo} replace />
   }
 
   return (
@@ -72,7 +78,15 @@ export function LoginPage() {
           />
         </div>
         <div>
-          <FieldLabel htmlFor="login-password">Password</FieldLabel>
+          <div className="flex items-center justify-between gap-3">
+            <FieldLabel htmlFor="login-password">Password</FieldLabel>
+            <Link
+              to="/forgot-password"
+              className="text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              Forgot password?
+            </Link>
+          </div>
           <PasswordField
             id="login-password"
             name="password"

@@ -9,6 +9,9 @@ import { ValuePropositionSection } from '@/components/common/ValuePropositionSec
 import { AcademicsPage } from '@/pages/AcademicsPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { RegisterPage } from '@/pages/RegisterPage'
+import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage'
+import { ResetPasswordPage } from '@/pages/ResetPasswordPage'
+import { AuthConfirmationPage } from '@/pages/AuthConfirmationPage'
 import { SemesterPage } from '@/pages/SemesterPage'
 import { SubjectPage } from '@/pages/SubjectPage'
 import { UnitPage } from '@/pages/UnitPage'
@@ -60,6 +63,9 @@ export function AppRoutes() {
       <Route path="/academics" element={<AcademicsPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/auth/confirm" element={<AuthConfirmationPage />} />
       <Route
         path="/dashboard"
         element={

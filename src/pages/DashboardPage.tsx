@@ -9,6 +9,9 @@ import { useProfile } from '@/features/auth/useProfile'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { cn } from '@/lib/utils'
 import { getCatalogErrorMessage, getLearningEntryPoints } from '@/services/catalogService'
+import { updateCurrentProfileName } from '@/services/profileService'
+import type { UserAccountProfile } from '@/types/academic'
+import { Input } from '@/components/ui/input'
 
 function displayName(profileName: string | undefined, metadata: Record<string, unknown> | undefined): string | undefined {
   const trimmedProfile = profileName?.trim()
@@ -18,15 +21,117 @@ function displayName(profileName: string | undefined, metadata: Record<string, u
   return typeof metaName === 'string' && metaName.trim().length > 0 ? metaName.trim() : undefined
 }
 
+interface ProfileNameFormProps {
+  profile: UserAccountProfile
+  onSaved: (name: string) => void
+}
+
+function ProfileNameForm({ profile, onSaved }: ProfileNameFormProps) {
+  const [value, setValue] = useState(profile.name)
+  const [isSaving, setIsSaving] = useState(false)
+  const [errorMessage, setErrorMessage] = useState('')
+  const [successMessage, setSuccessMessage] = useState('')
+
+  // Derived-state reset during render: a profile reload with a different name
+  // (for example after another device changed it) refreshes the input.
+  const [lastProfileName, setLastProfileName] = useState(profile.name)
+  if (lastProfileName !== profile.name) {
+    setLastProfileName(profile.name)
+    setValue(profile.name)
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setErrorMessage('')
+    setSuccessMessage('')
+
+    const trimmed = value.trim().replace(/\s+/g, ' ')
+    if (!trimmed) {
+      setErrorMessage('Enter the name you want to show on your account.')
+      return
+    }
+    if (trimmed.length > 80) {
+      setErrorMessage('Use 80 characters or fewer.')
+      return
+    }
+
+    setIsSaving(true)
+
+    try {
+      const updated = await updateCurrentProfileName(profile.id, trimmed)
+
+      if (!updated) {
+        setErrorMessage('Your profile record is missing, so the name could not be saved.')
+        return
+      }
+
+      setValue(updated.name)
+      setSuccessMessage('Your name was saved.')
+      onSaved(updated.name)
+    } catch {
+      setErrorMessage('We could not save your name. Please try again.')
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="mt-8 border-t border-border/70 pt-6">
+      <label htmlFor="profile-name" className="text-sm font-medium text-foreground">
+        Display name
+      </label>
+      <p className="mt-1 text-xs leading-5 text-muted-foreground">
+        This name appears on your dashboard. Your email and account role cannot be edited here.
+      </p>
+      <div className="mt-3 flex flex-col gap-3 sm:flex-row">
+        <Input
+          id="profile-name"
+          name="name"
+          type="text"
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          autoComplete="name"
+          maxLength={80}
+          required
+          aria-required="true"
+          aria-describedby="profile-name-help"
+        />
+        <button
+          type="submit"
+          disabled={isSaving}
+          aria-busy={isSaving}
+          className={cn(buttonVariants({ variant: 'outline' }), 'shrink-0')}
+        >
+          {isSaving ? 'Saving\u2026' : 'Save name'}
+        </button>
+      </div>
+      <span id="profile-name-help" className="sr-only">
+        At least one character and at most 80 characters.
+      </span>
+      {errorMessage && (
+        <p role="alert" className="mt-3 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm leading-6 text-destructive-foreground">
+          {errorMessage}
+        </p>
+      )}
+      {successMessage && (
+        <p role="status" className="mt-3 text-sm font-medium text-primary">
+          {successMessage}
+        </p>
+      )}
+    </form>
+  )
+}
+
 export function DashboardPage() {
   const { user, signOut } = useAuth()
-  const { profile } = useProfile()
+  const { profile, loading: profileLoading, error: profileError, reload: reloadProfile } = useProfile()
   const catalogue = useAsyncData(() => getLearningEntryPoints(), [])
   const navigate = useNavigate()
   const [signOutError, setSignOutError] = useState('')
   const [isSigningOut, setIsSigningOut] = useState(false)
+  const [savedName, setSavedName] = useState('')
 
-  const name = displayName(profile?.name, user?.user_metadata)
+  const name = savedName || displayName(profile?.name, user?.user_metadata)
   const email = user?.email
   const isAdmin = profile?.role === 'admin'
 
@@ -213,22 +318,66 @@ export function DashboardPage() {
             </p>
           </div>
           <Card className="mt-8 max-w-2xl border-border/80 bg-card/80 p-6 shadow-sm sm:p-8">
-            <dl className="space-y-4">
-              <div className="grid grid-cols-[minmax(6rem,auto)_1fr] items-baseline gap-x-6">
-                <dt className="text-sm font-medium text-muted-foreground">Name</dt>
-                <dd className="text-sm font-medium text-foreground sm:text-base">{name ?? 'Not provided'}</dd>
+            {profileLoading ? (
+              <div className="space-y-5" role="status" aria-label="Loading your account details">
+                <Skeleton className="h-4 w-2/3" />
+                <Skeleton className="h-4 w-1/2" />
+                <Skeleton className="h-4 w-1/3" />
               </div>
-              <div className="grid grid-cols-[minmax(6rem,auto)_1fr] items-baseline gap-x-6">
-                <dt className="text-sm font-medium text-muted-foreground">Email</dt>
-                <dd className="break-all text-sm font-medium text-foreground sm:text-base">{email ?? 'Not provided'}</dd>
+            ) : profileError ? (
+              <div role="alert" className="text-center">
+                <p className="text-base font-medium text-foreground">
+                  We could not load your account details
+                </p>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                  Your profile could not be checked, so your account role is not shown. Please try again.
+                </p>
+                <button
+                  type="button"
+                  onClick={reloadProfile}
+                  className="mt-5 inline-flex items-center gap-2 rounded-lg border border-input px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  <RefreshCcw className="size-4" aria-hidden="true" />
+                  Try again
+                </button>
               </div>
-              <div className="grid grid-cols-[minmax(6rem,auto)_1fr] items-baseline gap-x-6">
-                <dt className="text-sm font-medium text-muted-foreground">Account</dt>
-                <dd className="text-sm font-medium text-foreground sm:text-base">
-                  {isAdmin ? 'Administrator' : 'Student'}
-                </dd>
+            ) : !profile ? (
+              <div role="alert" className="text-center">
+                <p className="text-base font-medium text-foreground">Your profile record is missing</p>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                  Your account exists, but it has no profile row. Your name and account role cannot be
+                  shown until an administrator creates it.
+                </p>
+                <button
+                  type="button"
+                  onClick={reloadProfile}
+                  className="mt-5 inline-flex items-center gap-2 rounded-lg border border-input px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  <RefreshCcw className="size-4" aria-hidden="true" />
+                  Check again
+                </button>
               </div>
-            </dl>
+            ) : (
+              <>
+                <dl className="space-y-4">
+                  <div className="grid grid-cols-[minmax(6rem,auto)_1fr] items-baseline gap-x-6">
+                    <dt className="text-sm font-medium text-muted-foreground">Name</dt>
+                    <dd className="text-sm font-medium text-foreground sm:text-base">{name ?? 'Not provided'}</dd>
+                  </div>
+                  <div className="grid grid-cols-[minmax(6rem,auto)_1fr] items-baseline gap-x-6">
+                    <dt className="text-sm font-medium text-muted-foreground">Email</dt>
+                    <dd className="break-all text-sm font-medium text-foreground sm:text-base">{email ?? 'Not provided'}</dd>
+                  </div>
+                  <div className="grid grid-cols-[minmax(6rem,auto)_1fr] items-baseline gap-x-6">
+                    <dt className="text-sm font-medium text-muted-foreground">Account</dt>
+                    <dd className="text-sm font-medium text-foreground sm:text-base">
+                      {profile.role === 'admin' ? 'Administrator' : 'Student'}
+                    </dd>
+                  </div>
+                </dl>
+                {user && <ProfileNameForm profile={profile} onSaved={setSavedName} />}
+              </>
+            )}
           </Card>
         </section>
 
@@ -238,7 +387,7 @@ export function DashboardPage() {
               Account settings
             </h2>
             <p className="mt-3 text-base leading-7 text-muted-foreground">
-              Manage your session. Profile editing and more settings arrive in a future version.
+              Change your display name above, or end your session on this device.
             </p>
           </div>
           <Card className="mt-8 max-w-2xl border-border/80 bg-card/80 p-6 shadow-sm sm:p-8">

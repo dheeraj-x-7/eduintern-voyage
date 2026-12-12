@@ -1,7 +1,7 @@
 import type { Session, User } from '@supabase/supabase-js'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { PageLoader } from '@/components/common/page-loader'
-import { supabase } from '@/lib/supabase'
+import { initialAuthCallback, supabase } from '@/lib/supabase'
 import * as authService from '@/services/authService'
 import { AuthContext } from '@/features/auth/AuthContext'
 
@@ -9,6 +9,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(Boolean(supabase))
+  // A recovery link is detected from the URL captured at startup, so a normal
+  // signed-in session can never be used as proof of a password reset.
+  const [passwordRecovery, setPasswordRecovery] = useState(
+    initialAuthCallback.type === 'recovery',
+  )
+  const clearPasswordRecovery = useCallback(() => setPasswordRecovery(false), [])
 
   useEffect(() => {
     if (!supabase) {
@@ -34,10 +40,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (isMounted) setLoading(false)
       })
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (isMounted) {
-        setSession(nextSession)
-        setUser(nextSession?.user ?? null)
+    const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (!isMounted) return
+
+      setSession(nextSession)
+      setUser(nextSession?.user ?? null)
+
+      if (event === 'PASSWORD_RECOVERY') {
+        setPasswordRecovery(true)
+      } else if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
+        // A normal sign-in or sign-out ends any recovery flow this tab held.
+        setPasswordRecovery(false)
       }
     })
 
@@ -57,6 +70,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         session,
         loading,
+        passwordRecovery,
+        clearPasswordRecovery,
         signUp: authService.signUp,
         signIn: authService.signIn,
         signOut: authService.signOut,

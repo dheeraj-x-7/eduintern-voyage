@@ -13,7 +13,12 @@ the known limitations of the current V1 viewers.
 | `/academics/:program/semester/:semester/subject/:subject` | Subject → published units |
 | `/academics/:program/semester/:semester/subject/:subject/unit/:unit` | Unit → published learning materials |
 | `/academics/:program/semester/:semester/subject/:subject/unit/:unit/material/:material` | **Material viewer** (video, PDF, external resource) |
-| `/dashboard` | Signed-in student home: profile summary, real semester entry points, sign out, admin link for admins |
+| `/login` | Email and password sign in, with a forgot-password link |
+| `/register` | Create an account, then confirm the email |
+| `/forgot-password` | Request a password-reset email |
+| `/reset-password` | Choose a new password from a recovery link |
+| `/auth/confirm` | Email confirmation landing page and resend form |
+| `/dashboard` | Signed-in student home: profile summary, name editing, real semester entry points, sign out, admin link for admins |
 | `/admin…` | Admin console (unchanged this milestone) |
 
 Every level renders a breadcrumb trail, loading skeleton, error state with
@@ -31,7 +36,63 @@ Unit pages end with Previous/Next unit links inside the same subject. The first
 unit has no Previous link, the last has no Next link, and a subject with one
 unit shows no navigation section.
 
-## 2. Material access model
+## 2. Account access and recovery
+
+Authentication uses Supabase email/password only. Roles stay in the `profiles`
+table; nothing in the signup form can set a role.
+
+**Password recovery.** `/forgot-password` sends the address to
+`resetPasswordForEmail`, with the redirect set to `/reset-password`. The page
+shows one neutral message whether or not an account exists for the address.
+
+`/reset-password` shows the form only when Supabase verified a recovery link in
+this tab. The app records a `PASSWORD_RECOVERY` auth event and the `type=recovery`
+link parameter, which it reads once before the SDK clears the URL. A normal
+signed-in session therefore sees “This reset link is not valid”, not the form.
+The form requires at least 8 characters and a matching confirmation. After
+`updateUser`, the page signs the recovery session out on this device and links
+to sign in. Expired or reused links show the same invalid state with a link to
+request a new one.
+
+**Email confirmation.** Registration passes `emailRedirectTo=/auth/confirm`.
+When the link signs the user in, `/auth/confirm` shows the success state and
+links to the dashboard. A link error such as `otp_expired` shows the failure
+state, and a visit without link parameters shows the pending state. Both states
+include a resend form that calls `auth.resend({ type: 'signup' })`. The resend
+message is neutral and never says whether an address is registered.
+
+**Signed-in visitors.** `/login` and `/register` redirect an active session to
+the validated return path, or to `/dashboard`.
+
+**Profile name.** The dashboard account summary has separate loading, error
+(with retry), missing-profile and loaded states, so an admin is never labelled a
+student while the profile loads. A loaded profile can change only the display
+name. `updateCurrentProfileName` updates `profiles.name` for the signed-in user
+id; the database RLS policy allows a user to change only their own name. Email
+and role are read-only. Names are trimmed, and the form accepts 1–80 characters.
+
+**Sign out.** The navbar offers sign out on desktop and inside the mobile menu,
+with a busy state and a readable failure message. A successful sign-out returns
+to the home page.
+
+### Supabase Auth redirect URLs
+
+Add these to **Authentication → URL Configuration → Redirect URLs**:
+
+- `http://localhost:5173/reset-password`
+- `http://localhost:5173/auth/confirm`
+- `http://127.0.0.1:5173/reset-password`
+- `http://127.0.0.1:5173/auth/confirm`
+- `http://localhost:5199/reset-password` and `http://localhost:5199/auth/confirm`
+  (the Vite port used for manual checks in this repository)
+- The production pairs `<site>/reset-password` and `<site>/auth/confirm`. The
+  production domain is not in the repository, so it must be confirmed before
+  the release.
+
+Set **Site URL** to the deployed origin. Email confirmation and recovery use the
+implicit flow by default, so these routes receive the session in the URL hash.
+
+## 3. Material access model
 
 Authorization is decided by the database, not by these pages:
 
@@ -62,7 +123,7 @@ Until migration 0005 is applied, the app falls back to the old behaviour for
 **public** links so playback keeps working; registered-only links stay metadata-
 only because the fallback is limited to `access_level = 'public'`.
 
-## 3. YouTube strategy
+## 4. YouTube strategy
 
 `src/features/materials/youtube.ts` parses stored URLs:
 
@@ -83,7 +144,7 @@ only because the fallback is limited to `access_level = 'public'`.
 - An “Open on YouTube” action is available for every embedded video, which also
   covers region/embedding restrictions.
 
-## 4. PDF and uploaded-file strategy
+## 5. PDF and uploaded-file strategy
 
 No PDF library is installed; the browser's native PDF renderer is used.
 
@@ -137,7 +198,7 @@ friendly “file not available” state.
 - Very large uploaded videos may buffer slowly; signed URLs support range
   requests, so seeking works in modern browsers.
 
-## 5. Catalogue reads
+## 6. Catalogue reads
 
 Every academic listing selects published rows only. `src/services/catalogService.ts`
 validates the route ancestry with one request per step, not one per level:
@@ -166,16 +227,16 @@ read already loaded, so navigation sends no extra request.
 Each page ignores data whose slugs do not match the URL, so a slow route change
 can never render or navigate from the previous page's data. No catalogue read
 selects `url` or `storage_path`; those values are released only by the
-access-checked functions described in section 2.
+access-checked functions described in section 3.
 
-## 6. Environment variables
+## 7. Environment variables
 
 Names only — values belong in `.env`, never in the repository:
 
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_PUBLISHABLE_KEY`
 
-## 7. Manual testing checklist
+## 8. Manual testing checklist
 
 Signed out, fresh browser:
 
@@ -195,13 +256,23 @@ Signed out, fresh browser:
    found” message with a back link, not a blank page.
 9. Browser console: no errors, no signed URLs printed.
 
+Account flows (signed out):
+
+- `/forgot-password` → any address shows the neutral “Check your email” message.
+- Open the recovery link → the new-password form appears only for that link; a
+  plain `/reset-password` visit shows “This reset link is not valid”.
+- Expired or reused confirmation link → failure state with the resend form.
+- `/login` and `/register` while signed in → redirect to the dashboard or the
+  original protected page.
+
 Signed in (student): repeat 5–7; registered-only materials (when any exist) open
-without a redirect.
+without a redirect. Change the display name and reload the page; the new name is
+still shown. Sign out from the navbar on desktop and from the mobile menu.
 
 Admin: `/admin` works, publishing a material makes it appear on the unit page on
 the next visit.
 
-## 8. Verification status
+## 9. Verification status
 
 Automated and browser checks performed for this milestone are listed in the
 milestone report. Anything requiring a real student or admin session was **not**

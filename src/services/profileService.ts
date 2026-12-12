@@ -33,3 +33,37 @@ export async function getCurrentProfile(userId: string): Promise<UserAccountProf
     role: row.role === 'admin' ? 'admin' : 'student',
   }
 }
+
+/**
+ * Updates the signed-in user's display name.
+ *
+ * Only `name` is sent. The `profiles: users update own name…` RLS policy decides
+ * whether the write is allowed, and the update is filtered by the user id, so a
+ * student can never change a role or another account.
+ *
+ * Returns `null` when no profile row exists for the user.
+ */
+export async function updateCurrentProfileName(
+  userId: string,
+  name: string,
+): Promise<UserAccountProfile | null> {
+  const client = getSupabaseClient()
+
+  const { data, error } = await client
+    .from('profiles')
+    .update({ name })
+    .eq('id', userId)
+    .select('id, name, role')
+    .maybeSingle()
+
+  if (error) throw error
+
+  const row = data as { id: string; name: string; role: string } | null
+  if (!row) return null
+
+  return {
+    id: row.id,
+    name: row.name,
+    role: row.role === 'admin' ? 'admin' : 'student',
+  }
+}

@@ -1,6 +1,6 @@
-import { Menu, X } from 'lucide-react'
+import { LogOut, Menu, X } from 'lucide-react'
 import { useState } from 'react'
-import { NavLink, Link } from 'react-router-dom'
+import { NavLink, Link, useNavigate } from 'react-router-dom'
 import logo from '@/assets/logo/eduintern-voyage.png'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -17,7 +17,25 @@ const navigationItems = [
 
 export function Navbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
-  const { user } = useAuth()
+  const [isSigningOut, setIsSigningOut] = useState(false)
+  const [signOutError, setSignOutError] = useState('')
+  const { user, signOut } = useAuth()
+  const navigate = useNavigate()
+
+  async function handleSignOut() {
+    setSignOutError('')
+    setIsSigningOut(true)
+
+    try {
+      await signOut()
+      setIsMenuOpen(false)
+      navigate('/')
+    } catch {
+      setSignOutError('We could not sign you out. Please try again.')
+    } finally {
+      setIsSigningOut(false)
+    }
+  }
 
   return (
     <header className="sticky top-0 z-40 border-b border-border/80 bg-background/90 backdrop-blur-md">
@@ -63,6 +81,18 @@ export function Navbar() {
           >
             {user ? 'Dashboard' : 'Sign in'}
           </Link>
+          {user && (
+            <button
+              type="button"
+              onClick={handleSignOut}
+              disabled={isSigningOut}
+              aria-busy={isSigningOut}
+              className="hidden items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary/70 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 md:inline-flex"
+            >
+              <LogOut className="size-4" aria-hidden="true" />
+              {isSigningOut ? 'Signing out…' : 'Sign out'}
+            </button>
+          )}
           <Button
             variant="ghost"
             size="icon"
@@ -76,6 +106,12 @@ export function Navbar() {
           </Button>
         </div>
       </nav>
+
+      {signOutError && (
+        <p role="alert" className="mx-auto w-full max-w-7xl px-4 pb-3 text-sm text-destructive-foreground sm:px-6 lg:px-8">
+          {signOutError}
+        </p>
+      )}
 
       {isMenuOpen && (
         <div id="mobile-navigation" className="border-t border-border/80 px-4 pb-4 md:hidden">
@@ -97,6 +133,18 @@ export function Navbar() {
                 {item.label}
               </NavLink>
             ))}
+            {user && (
+              <button
+                type="button"
+                onClick={handleSignOut}
+                disabled={isSigningOut}
+                aria-busy={isSigningOut}
+                className="mt-2 inline-flex items-center gap-2 rounded-lg border border-border/80 px-3 py-3 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary/70 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+              >
+                <LogOut className="size-4" aria-hidden="true" />
+                {isSigningOut ? 'Signing out…' : 'Sign out'}
+              </button>
+            )}
           </div>
         </div>
       )}
