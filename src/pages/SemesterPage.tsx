@@ -8,21 +8,33 @@ import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { getCatalogErrorMessage, getSemesterWithSubjects } from '@/services/catalogService'
+import { programPath, subjectPath, universityPath } from '@/routes/academicPaths'
 
 export function SemesterPage() {
-  const { program: programSlug, semester: semesterSlug } = useParams<{
-    program: string
-    semester: string
+  const { universitySlug, programSlug, semesterSlug } = useParams<{
+    universitySlug: string
+    programSlug: string
+    semesterSlug: string
   }>()
   const { data, loading, error, reload } = useAsyncData(
-    () => (programSlug && semesterSlug ? getSemesterWithSubjects('university-of-madras', programSlug, semesterSlug) : Promise.resolve(null)),
-    [programSlug, semesterSlug],
+    () =>
+      universitySlug && programSlug && semesterSlug
+        ? getSemesterWithSubjects(universitySlug, programSlug, semesterSlug)
+        : Promise.resolve(null),
+    [universitySlug, programSlug, semesterSlug],
   )
 
-  // Only trust data that belongs to this exact program + semester, so a slow
-  // new route can never render the previous semester's content.
+  // Only trust data that belongs to this exact university + program + semester,
+  // so a slow new route can never render the previous semester's content.
   const semesterContext =
-    data && data.program.slug === programSlug && data.semester.slug === semesterSlug ? data : null
+    data &&
+    data.university.slug === universitySlug &&
+    data.program.slug === programSlug &&
+    data.semester.slug === semesterSlug
+      ? data
+      : null
+
+  const backTo = universitySlug && programSlug ? programPath(universitySlug, programSlug) : '/academics'
 
   useEffect(() => {
     document.title = semesterContext
@@ -36,7 +48,7 @@ export function SemesterPage() {
         headingId="semester-not-found-heading"
         title="Semester not found"
         description="We could not find that semester in this program. Return to the program to choose an available semester."
-        backTo={programSlug ? `/academics/${programSlug}` : '/academics'}
+        backTo={backTo}
         backLabel="Back to the program"
       />
     )
@@ -50,9 +62,10 @@ export function SemesterPage() {
           items={[
             { label: 'Academic Learning', to: '/academics' },
             {
-              label: semesterContext?.program.name ?? 'Program',
-              to: programSlug ? `/academics/${programSlug}` : '/academics',
+              label: semesterContext?.university.name ?? 'University',
+              to: universitySlug ? universityPath(universitySlug) : '/academics',
             },
+            { label: semesterContext?.program.name ?? 'Program', to: backTo },
             { label: semesterContext?.semester.title ?? 'Semester' },
           ]}
         />
@@ -128,7 +141,11 @@ export function SemesterPage() {
                 return (
                   <Link
                     key={subject.id}
-                    to={`/academics/${programSlug}/semester/${semesterSlug}/subject/${subject.slug}`}
+                    to={
+                      universitySlug && programSlug && semesterSlug
+                        ? subjectPath(universitySlug, programSlug, semesterSlug, subject.slug)
+                        : '/academics'
+                    }
                     aria-label={`Explore ${subject.title}, ${unitLabel}`}
                     className="group rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
                   >

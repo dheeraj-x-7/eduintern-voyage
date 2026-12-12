@@ -18,6 +18,8 @@ import { UnitPage } from '@/pages/UnitPage'
 import { DashboardPage } from '@/pages/DashboardPage'
 import { MaterialViewerPage } from '@/pages/MaterialViewerPage'
 import { ProgramPage } from '@/pages/ProgramPage'
+import { UniversityPage } from '@/pages/UniversityPage'
+import { LegacyAcademicRedirect } from '@/routes/LegacyAcademicRedirect'
 import { AdminDashboardPage } from '@/pages/admin/AdminDashboardPage'
 import { AdminMaterialsPage } from '@/pages/admin/AdminMaterialsPage'
 import { AdminProgramsPage } from '@/pages/admin/AdminProgramsPage'
@@ -74,19 +76,41 @@ export function AppRoutes() {
           </ProtectedRoute>
         }
       />
-      <Route path="/academics/:program" element={<ProgramPage />} />
-      <Route path="/academics/:program/semester/:semester" element={<SemesterPage />} />
+      <Route path="/academics/:universitySlug" element={<UniversityPage />} />
+      <Route path="/academics/:universitySlug/:programSlug" element={<ProgramPage />} />
       <Route
-        path="/academics/:program/semester/:semester/subject/:subject"
+        path="/academics/:universitySlug/:programSlug/semester/:semesterSlug"
+        element={<SemesterPage />}
+      />
+      <Route
+        path="/academics/:universitySlug/:programSlug/semester/:semesterSlug/subject/:subjectSlug"
         element={<SubjectPage />}
       />
       <Route
-        path="/academics/:program/semester/:semester/subject/:subject/unit/:unit"
+        path="/academics/:universitySlug/:programSlug/semester/:semesterSlug/subject/:subjectSlug/unit/:unitSlug"
         element={<UnitPage />}
       />
       <Route
-        path="/academics/:program/semester/:semester/subject/:subject/unit/:unit/material/:material"
+        path="/academics/:universitySlug/:programSlug/semester/:semesterSlug/subject/:subjectSlug/unit/:unitSlug/material/:materialSlug"
         element={<MaterialViewerPage />}
+      />
+
+      {/* Academic URLs written before the university slug keep working. */}
+      <Route
+        path="/academics/:programSlug/semester/:semesterSlug"
+        element={<LegacyAcademicRedirect level="semester" />}
+      />
+      <Route
+        path="/academics/:programSlug/semester/:semesterSlug/subject/:subjectSlug"
+        element={<LegacyAcademicRedirect level="subject" />}
+      />
+      <Route
+        path="/academics/:programSlug/semester/:semesterSlug/subject/:subjectSlug/unit/:unitSlug"
+        element={<LegacyAcademicRedirect level="unit" />}
+      />
+      <Route
+        path="/academics/:programSlug/semester/:semesterSlug/subject/:subjectSlug/unit/:unitSlug/material/:materialSlug"
+        element={<LegacyAcademicRedirect level="material" />}
       />
       <Route
         path="/admin"

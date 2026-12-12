@@ -11,6 +11,7 @@ import { useSignedFileUrl } from '@/features/materials/useSignedFileUrl'
 import { parseYouTubeUrl, youTubeWatchUrl } from '@/features/materials/youtube'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { getCatalogErrorMessage, getUnitWithMaterials } from '@/services/catalogService'
+import { programPath, semesterPath, subjectPath, unitPath, universityPath } from '@/routes/academicPaths'
 
 const DOWNLOAD_MESSAGE = 'Download feature will be available in the next version.'
 
@@ -52,33 +53,47 @@ function ViewerMessage({
 
 export function MaterialViewerPage() {
   const {
-    program: programSlug,
-    semester: semesterSlug,
-    subject: subjectSlug,
-    unit: unitSlug,
-    material: materialSlug,
+    universitySlug,
+    programSlug,
+    semesterSlug,
+    subjectSlug,
+    unitSlug,
+    materialSlug,
   } = useParams<{
-    program: string
-    semester: string
-    subject: string
-    unit: string
-    material: string
+    universitySlug: string
+    programSlug: string
+    semesterSlug: string
+    subjectSlug: string
+    unitSlug: string
+    materialSlug: string
   }>()
   const { user } = useAuth()
   const location = useLocation()
 
-  const unitPath =
-    programSlug && semesterSlug && subjectSlug && unitSlug
-      ? `/academics/${programSlug}/semester/${semesterSlug}/subject/${subjectSlug}/unit/${unitSlug}`
+  const unitHref =
+    universitySlug && programSlug && semesterSlug && subjectSlug && unitSlug
+      ? unitPath(universitySlug, programSlug, semesterSlug, subjectSlug, unitSlug)
       : '/academics'
 
-  const { data: unitData, loading, error, reload } = useAsyncData(
+  const { data, loading, error, reload } = useAsyncData(
     () =>
-      programSlug && semesterSlug && subjectSlug && unitSlug
-        ? getUnitWithMaterials('university-of-madras', programSlug, semesterSlug, subjectSlug, unitSlug)
+      universitySlug && programSlug && semesterSlug && subjectSlug && unitSlug
+        ? getUnitWithMaterials(universitySlug, programSlug, semesterSlug, subjectSlug, unitSlug)
         : Promise.resolve(null),
-    [programSlug, semesterSlug, subjectSlug, unitSlug],
+    [universitySlug, programSlug, semesterSlug, subjectSlug, unitSlug],
   )
+
+  // Only trust data that belongs to this exact route, so a slow new unit cannot
+  // show another university's material under this URL.
+  const unitData =
+    data &&
+    data.university.slug === universitySlug &&
+    data.program.slug === programSlug &&
+    data.semester.slug === semesterSlug &&
+    data.subject.slug === subjectSlug &&
+    data.unit.slug === unitSlug
+      ? data
+      : null
 
   const material = unitData?.learningMaterials.find((item) => item.slug === materialSlug) ?? null
   const isPremium = material?.accessLevel === 'premium'
@@ -114,7 +129,7 @@ export function MaterialViewerPage() {
       <ViewerMessage
         icon={<AlertCircle className="size-5" aria-hidden="true" />}
         title="Material unavailable"
-        backTo={unitPath}
+        backTo={unitHref}
         backLabel="Back to the unit"
         action={
           <button
@@ -137,7 +152,7 @@ export function MaterialViewerPage() {
       <ViewerMessage
         icon={<FileText className="size-5" aria-hidden="true" />}
         title="Material not found"
-        backTo={unitPath}
+        backTo={unitHref}
         backLabel="Back to the unit"
       >
         This learning material is no longer listed for the unit — it may have been unpublished or removed.
@@ -150,7 +165,7 @@ export function MaterialViewerPage() {
       <ViewerMessage
         icon={<Lock className="size-5" aria-hidden="true" />}
         title="Planned for a future version"
-        backTo={unitPath}
+        backTo={unitHref}
         backLabel="Back to the unit"
       >
         Premium learning materials are not part of EduIntern Voyage yet. This resource will unlock when the
@@ -171,7 +186,7 @@ export function MaterialViewerPage() {
       <ViewerMessage
         icon={<Lock className="size-5" aria-hidden="true" />}
         title="Material unavailable"
-        backTo={unitPath}
+        backTo={unitHref}
         backLabel="Back to the unit"
       >
         This material is not available to your account. It may have been unpublished, or it may require a different
@@ -185,7 +200,7 @@ export function MaterialViewerPage() {
       <ViewerMessage
         icon={<AlertCircle className="size-5" aria-hidden="true" />}
         title="Material unavailable"
-        backTo={unitPath}
+        backTo={unitHref}
         backLabel="Back to the unit"
         action={
           <button
@@ -212,22 +227,34 @@ export function MaterialViewerPage() {
           className="mb-6"
           items={[
             { label: 'Academic Learning', to: '/academics' },
-            { label: unitData.program.name, to: `/academics/${programSlug}` },
+            {
+              label: unitData.university.name,
+              to: universityPath(unitData.university.slug),
+            },
+            {
+              label: unitData.program.name,
+              to: programPath(unitData.university.slug, unitData.program.slug),
+            },
             {
               label: unitData.semester.title,
-              to: `/academics/${programSlug}/semester/${semesterSlug}`,
+              to: semesterPath(unitData.university.slug, unitData.program.slug, unitData.semester.slug),
             },
             {
               label: unitData.subject.title,
-              to: `/academics/${programSlug}/semester/${semesterSlug}/subject/${subjectSlug}`,
+              to: subjectPath(
+                unitData.university.slug,
+                unitData.program.slug,
+                unitData.semester.slug,
+                unitData.subject.slug,
+              ),
             },
-            { label: unitData.unit.title, to: unitPath },
+            { label: unitData.unit.title, to: unitHref },
             { label: material.title },
           ]}
         />
 
         <Link
-          to={unitPath}
+          to={unitHref}
           className="inline-flex items-center gap-2 rounded-lg text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />

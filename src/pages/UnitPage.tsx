@@ -20,6 +20,7 @@ import { useAuth } from '@/features/auth/useAuth'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { createMaterialCardRoute } from '@/routes/materialCardRoute'
 import { getCatalogErrorMessage, getUnitWithMaterials } from '@/services/catalogService'
+import { programPath, semesterPath, subjectPath, unitPath, universityPath } from '@/routes/academicPaths'
 
 function materialActionLabel(kind: string): string {
   if (kind === 'video') return 'Watch'
@@ -53,30 +54,33 @@ function PremiumBadge() {
 
 export function UnitPage() {
   const {
-    program: programSlug,
-    semester: semesterSlug,
-    subject: subjectSlug,
-    unit: unitSlug,
+    universitySlug,
+    programSlug,
+    semesterSlug,
+    subjectSlug,
+    unitSlug,
   } = useParams<{
-    program: string
-    semester: string
-    subject: string
-    unit: string
+    universitySlug: string
+    programSlug: string
+    semesterSlug: string
+    subjectSlug: string
+    unitSlug: string
   }>()
   const { user } = useAuth()
 
   const { data, loading, error, reload } = useAsyncData(
     () =>
-      programSlug && semesterSlug && subjectSlug && unitSlug
-        ? getUnitWithMaterials('university-of-madras', programSlug, semesterSlug, subjectSlug, unitSlug)
+      universitySlug && programSlug && semesterSlug && subjectSlug && unitSlug
+        ? getUnitWithMaterials(universitySlug, programSlug, semesterSlug, subjectSlug, unitSlug)
         : Promise.resolve(null),
-    [programSlug, semesterSlug, subjectSlug, unitSlug],
+    [universitySlug, programSlug, semesterSlug, subjectSlug, unitSlug],
   )
 
   // Only trust data that belongs to this exact route, so a slow new unit can
   // never render (or navigate from) the previous unit's content.
   const unitContext =
     data &&
+    data.university.slug === universitySlug &&
     data.program.slug === programSlug &&
     data.semester.slug === semesterSlug &&
     data.subject.slug === subjectSlug &&
@@ -90,11 +94,14 @@ export function UnitPage() {
       : 'Unit | EduIntern Voyage'
   }, [unitContext])
 
-  const subjectPath =
-    programSlug && semesterSlug && subjectSlug
-      ? `/academics/${programSlug}/semester/${semesterSlug}/subject/${subjectSlug}`
+  const subjectHref =
+    universitySlug && programSlug && semesterSlug && subjectSlug
+      ? subjectPath(universitySlug, programSlug, semesterSlug, subjectSlug)
       : '/academics'
-  const unitPath = `${subjectPath}/unit/${unitSlug}`
+  const unitHref =
+    universitySlug && programSlug && semesterSlug && subjectSlug && unitSlug
+      ? unitPath(universitySlug, programSlug, semesterSlug, subjectSlug, unitSlug)
+      : '/academics'
 
   // Sibling units come from the subject read that already loaded this page, in
   // publication position order.
@@ -113,7 +120,7 @@ export function UnitPage() {
         headingId="unit-not-found-heading"
         title="Unit not found"
         description="We could not find that unit. Return to the academic structure to choose an available level."
-        backTo={subjectPath}
+        backTo={subjectHref}
         backLabel="Back to the subject"
       />
     )
@@ -128,12 +135,25 @@ export function UnitPage() {
           className="mb-10"
           items={[
             { label: 'Academic Learning', to: '/academics' },
-            { label: unitContext?.program.name ?? 'Program', to: programSlug ? `/academics/${programSlug}` : '/academics' },
+            {
+              label: unitContext?.university.name ?? 'University',
+              to: universitySlug ? universityPath(universitySlug) : '/academics',
+            },
+            {
+              label: unitContext?.program.name ?? 'Program',
+              to:
+                universitySlug && programSlug
+                  ? programPath(universitySlug, programSlug)
+                  : '/academics',
+            },
             {
               label: unitContext?.semester.title ?? 'Semester',
-              to: `/academics/${programSlug}/semester/${semesterSlug}`,
+              to:
+                universitySlug && programSlug && semesterSlug
+                  ? semesterPath(universitySlug, programSlug, semesterSlug)
+                  : '/academics',
             },
-            { label: unitContext?.subject.title ?? 'Subject', to: subjectPath },
+            { label: unitContext?.subject.title ?? 'Subject', to: subjectHref },
             { label: unitContext?.unit.title ?? 'Unit' },
           ]}
         />
@@ -198,7 +218,7 @@ export function UnitPage() {
             unitContext && (
               <div className="mt-8 grid gap-4 lg:max-w-4xl">
                 {unitContext.learningMaterials.map((material) => {
-                  const route = createMaterialCardRoute(material, unitPath)
+                  const route = createMaterialCardRoute(material, unitHref)
                   const needsSignIn = material.accessLevel === 'registered' && !user
 
                   if (route.type === 'locked') {
@@ -280,7 +300,11 @@ export function UnitPage() {
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               {previousUnit && (
                 <Link
-                  to={`${subjectPath}/unit/${previousUnit.slug}`}
+                  to={
+                    universitySlug && programSlug && semesterSlug && subjectSlug
+                      ? unitPath(universitySlug, programSlug, semesterSlug, subjectSlug, previousUnit.slug)
+                      : '/academics'
+                  }
                   aria-label={`Previous unit: ${previousUnit.title}`}
                   className="group flex flex-col gap-1 rounded-xl border border-border/80 bg-card/70 p-4 transition-colors hover:border-primary/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
@@ -293,7 +317,11 @@ export function UnitPage() {
               )}
               {nextUnit && (
                 <Link
-                  to={`${subjectPath}/unit/${nextUnit.slug}`}
+                  to={
+                    universitySlug && programSlug && semesterSlug && subjectSlug
+                      ? unitPath(universitySlug, programSlug, semesterSlug, subjectSlug, nextUnit.slug)
+                      : '/academics'
+                  }
                   aria-label={`Next unit: ${nextUnit.title}`}
                   className="group flex flex-col gap-1 rounded-xl border border-border/80 bg-card/70 p-4 transition-colors hover:border-primary/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:col-start-2 sm:items-end sm:text-right"
                 >

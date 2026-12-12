@@ -161,15 +161,41 @@ async function countPublishedByParent(
 // Reads
 // ---------------------------------------------------------------------------
 
-/** First published university together with its published programs. */
-export async function getAcademicOverview(): Promise<University | null> {
+/** Every published university, ordered by name. No university is privileged. */
+export async function listUniversities(): Promise<University[]> {
+  const client = getSupabaseClient()
+
+  const { data, error } = await client
+    .from('universities')
+    .select('id, slug, name, status')
+    .eq('status', 'published')
+    .order('name')
+
+  handleSupabaseError(error)
+
+  return (data ?? []).map((university) => ({
+    id: university.id,
+    slug: university.slug,
+    name: university.name,
+    status: mapStatus(university as DbStatusRow),
+  })) as University[]
+}
+
+/**
+ * One published university with its published programs.
+ *
+ * Program slugs are unique per university (unique (university_id, slug)), so
+ * two universities may legitimately share a program slug. The university slug
+ * is therefore always part of the read.
+ */
+export async function getUniversityWithPrograms(universitySlug: string): Promise<University | null> {
   const client = getSupabaseClient()
 
   const { data: universities, error: universityError } = await client
     .from('universities')
     .select('id, slug, name, status')
+    .eq('slug', universitySlug)
     .eq('status', 'published')
-    .order('name')
     .limit(1)
 
   handleSupabaseError(universityError)
@@ -249,11 +275,17 @@ async function loadProgramContext(
   }
 }
 
-/** A published program with its published semesters. */
+export interface ProgramWithSemesters extends Program {
+  /** Ancestry of the program, so pages can show the real university name. */
+  university: { id: string; slug: string; name: string }
+  semesters: Semester[]
+}
+
+/** A published program with its published semesters and its university. */
 export async function getProgramWithSemesters(
   universitySlug: string,
   programSlug: string,
-): Promise<Program | null> {
+): Promise<ProgramWithSemesters | null> {
   const context = await loadProgramContext(universitySlug, programSlug)
   if (!context) return null
 
@@ -269,6 +301,7 @@ export async function getProgramWithSemesters(
 
   return {
     ...context.program,
+    university: context.university,
     semesters: (semesters ?? []).map((semester) => mapCatalogEntity(semester as unknown as DbStatusRow)) as unknown as Semester[],
   }
 }
@@ -561,6 +594,7 @@ export async function getMaterialStoragePath(materialId: string): Promise<string
 // ---------------------------------------------------------------------------
 export interface LearningEntryPoints {
   universityName: string
+  universitySlug: string
   programName: string
   programSlug: string
   semesters: { id: string; slug: string; title: string; position: number }[]
@@ -570,14 +604,21 @@ export interface LearningEntryPoints {
  * The first published program together with its published semesters.
  * Built only from real catalogue records — nothing here is derived from user
  * activity, so the dashboard cannot imply progress that does not exist.
+ *
+ * Rule: the alphabetically first published university and its first published
+ * program, in name order.
  */
 export async function getLearningEntryPoints(): Promise<LearningEntryPoints | null> {
-  const overview = await getAcademicOverview()
-  const program = overview?.programs?.[0]
+  const universities = await listUniversities()
+  const university = universities[0]
+  if (!university) return null
 
-  if (!overview || !program) return null
+  const detail = await getUniversityWithPrograms(university.slug)
+  const program = detail?.programs?.[0]
 
-  const programDetail = await getProgramWithSemesters(overview.slug, program.slug)
+  if (!detail || !program) return null
+
+  const programDetail = await getProgramWithSemesters(detail.slug, program.slug)
   const semesters = (programDetail?.semesters ?? []).map((semester) => ({
     id: semester.id,
     slug: semester.slug,
@@ -586,9 +627,55 @@ export async function getLearningEntryPoints(): Promise<LearningEntryPoints | nu
   }))
 
   return {
-    universityName: overview.name,
+    universityName: detail.name,
+    universitySlug: detail.slug,
     programName: program.name,
     programSlug: program.slug,
     semesters,
   }
+}
+
+// ---------------------------------------------------------------------------
+// Legacy URL resolution
+// ---------------------------------------------------------------------------
+export interface ProgramLocator {
+  university: { slug: string; name: string }
+  program: { slug: string; name: string }
+}
+
+/**
+ * Every published program that has the given slug, across all universities.
+ *
+ * Used only to resolve links written before the university slug was part of
+ * academic URLs. One result means a safe redirect; more than one means the
+ * visitor must choose their university, never a guess.
+ */
+export async function findPublishedProgramsBySlug(programSlug: string): Promise<ProgramLocator[]> {
+  const client = getSupabaseClient()
+
+  const { data, error } = await client
+    .from('programs')
+    .select('id, slug, name, status, universities!inner(id, slug, name, status)')
+    .eq('slug', programSlug)
+    .eq('status', 'published')
+    .eq('universities.status', 'published')
+    .order('name')
+
+  handleSupabaseError(error)
+
+  const locators: ProgramLocator[] = []
+
+  for (const row of data ?? []) {
+    const university = firstEmbedded(
+      (row as { universities?: { slug: string; name: string } | { slug: string; name: string }[] }).universities,
+    )
+    if (!university) continue
+
+    locators.push({
+      university: { slug: university.slug, name: university.name },
+      program: { slug: row.slug, name: row.name },
+    })
+  }
+
+  return locators
 }

@@ -9,6 +9,7 @@ import { useProfile } from '@/features/auth/useProfile'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { cn } from '@/lib/utils'
 import { getCatalogErrorMessage, getLearningEntryPoints } from '@/services/catalogService'
+import { programPath, semesterPath } from '@/routes/academicPaths'
 import { updateCurrentProfileName } from '@/services/profileService'
 import type { UserAccountProfile } from '@/types/academic'
 import { Input } from '@/components/ui/input'
@@ -229,7 +230,7 @@ export function DashboardPage() {
                     </div>
                   </div>
                   <Link
-                    to={`/academics/${catalogue.data.programSlug}`}
+                    to={programPath(catalogue.data.universitySlug, catalogue.data.programSlug)}
                     className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'shrink-0')}
                   >
                     Open program
@@ -243,7 +244,11 @@ export function DashboardPage() {
                   {catalogue.data.semesters.map((semester) => (
                     <Link
                       key={semester.id}
-                      to={`/academics/${catalogue.data?.programSlug}/semester/${semester.slug}`}
+                      to={
+                        catalogue.data
+                          ? semesterPath(catalogue.data.universitySlug, catalogue.data.programSlug, semester.slug)
+                          : '/academics'
+                      }
                       aria-label={`Open ${semester.title}`}
                       className="group rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
                     >

@@ -91,8 +91,8 @@ Never grant admin this way to people who have not registered themselves — and 
 
 While signed out (fresh browser or private window):
 
-1. `/academics` → university + program cards visible from the database.
-2. Open B.Com General → Semester 1 → all six seeded subjects listed (subjects without units show an honest empty state).
+1. `/academics` → published university cards visible from the database. Open University of Madras → B.Com General.
+2. Open Semester 1 → all six seeded subjects listed (subjects without units show an honest empty state).
 3. Try opening a **public** material without logging in — it must play/load.
 4. Try a **registered-only** material while signed out — you must be sent to login with a message; no file content, no signed URL.
 5. Draft-only material: must not appear anywhere for signed-out users.

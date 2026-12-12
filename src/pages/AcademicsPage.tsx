@@ -4,7 +4,8 @@ import { Link } from 'react-router-dom'
 import { Skeleton } from '@/components/common/skeleton'
 import { Card } from '@/components/ui/card'
 import { useAsyncData } from '@/hooks/useAsyncData'
-import { getAcademicOverview, getCatalogErrorMessage } from '@/services/catalogService'
+import { universityPath } from '@/routes/academicPaths'
+import { getCatalogErrorMessage, listUniversities } from '@/services/catalogService'
 
 function CatalogSkeleton() {
   return (
@@ -34,7 +35,7 @@ function ErrorState({ message, onRetry }: { message: string; onRetry: () => void
 }
 
 export function AcademicsPage() {
-  const { data, loading, error, reload } = useAsyncData(() => getAcademicOverview(), [])
+  const { data, loading, error, reload } = useAsyncData(() => listUniversities(), [])
 
   useEffect(() => {
     document.title = 'Academic Learning | EduIntern Voyage'
@@ -44,9 +45,7 @@ export function AcademicsPage() {
     <section aria-labelledby="academics-page-heading" className="bg-background">
       <div className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8 lg:py-24">
         <header className="mx-auto max-w-3xl text-center">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">
-            Academic learning
-          </p>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Academic learning</p>
           <div
             aria-hidden="true"
             className="mx-auto mt-6 flex size-12 items-center justify-center rounded-full border border-primary/30 bg-primary/10 text-primary"
@@ -71,7 +70,7 @@ export function AcademicsPage() {
           </>
         ) : error ? (
           <ErrorState message={getCatalogErrorMessage(error)} onRetry={reload} />
-        ) : !data ? (
+        ) : (data?.length ?? 0) === 0 ? (
           <div className="mx-auto mt-16 max-w-2xl rounded-xl border border-border/80 bg-card/70 p-8 text-center">
             <p className="text-base font-medium text-foreground">No universities published yet</p>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
@@ -79,56 +78,45 @@ export function AcademicsPage() {
             </p>
           </div>
         ) : (
-          <>
-            <p className="mx-auto mt-6 max-w-2xl text-center text-lg font-medium text-primary">
-              {data.name}
+          <section aria-labelledby="universities-heading" className="mt-12 sm:mt-16">
+            <h2
+              id="universities-heading"
+              className="text-center text-2xl font-semibold tracking-tight text-foreground sm:text-3xl"
+            >
+              Choose Your University
+            </h2>
+            <p className="mx-auto mt-3 max-w-2xl text-center text-base leading-7 text-muted-foreground">
+              Select a university to explore its programs, semesters, subjects and learning resources.
             </p>
 
-            <section aria-labelledby="programs-heading" className="mt-12 sm:mt-16">
-              <h2 id="programs-heading" className="text-center text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-                Choose Your Program
-              </h2>
-              <p className="mx-auto mt-3 max-w-2xl text-center text-base leading-7 text-muted-foreground">
-                Select a program to explore its semesters, subjects and learning resources.
-              </p>
-
-              {data?.programs?.length === 0 ? (
-                <div className="mx-auto mt-10 max-w-xl rounded-xl border border-border/80 bg-card/70 p-8 text-center">
-                  <p className="text-base font-medium text-foreground">No programs published yet</p>
-                  <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                    Published programs will appear here when the content team makes them available.
-                  </p>
-                </div>
-              ) : (
-                <div className="mx-auto mt-10 grid max-w-5xl gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                  {data?.programs?.map((program) => (
-                    <Link
-                      key={program.id}
-                      to={`/academics/${program.slug}`}
-                      aria-label={`Explore ${program.name}`}
-                      className="group rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
-                    >
-                      <Card className="h-full border-border/80 bg-card/80 p-6 shadow-sm transition-[border-color,box-shadow,transform] duration-200 motion-safe:group-hover:-translate-y-1 motion-safe:group-hover:border-primary/40 motion-safe:group-hover:shadow-md">
-                        <div className="flex items-start justify-between gap-4">
-                          <div className="flex size-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                            <GraduationCap className="size-5" aria-hidden="true" />
-                          </div>
-                          <ArrowRight
-                            className="mt-2 size-4 text-muted-foreground transition-colors duration-200 motion-safe:group-hover:text-primary"
-                            aria-hidden="true"
-                          />
-                        </div>
-                        <p className="mt-6 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-                          {data.name}
-                        </p>
-                        <h3 className="mt-2 text-xl font-semibold text-foreground">{program.name}</h3>
-                      </Card>
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </section>
-          </>
+            <div className="mx-auto mt-10 grid max-w-5xl gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {data?.map((university) => (
+                <Link
+                  key={university.id}
+                  to={universityPath(university.slug)}
+                  aria-label={`Explore ${university.name}`}
+                  className="group rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+                >
+                  <Card className="h-full border-border/80 bg-card/80 p-6 shadow-sm transition-[border-color,box-shadow,transform] duration-200 motion-safe:group-hover:-translate-y-1 motion-safe:group-hover:border-primary/40 motion-safe:group-hover:shadow-md">
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex size-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                        <GraduationCap className="size-5" aria-hidden="true" />
+                      </div>
+                      <ArrowRight
+                        className="mt-2 size-4 text-muted-foreground transition-colors duration-200 motion-safe:group-hover:text-primary"
+                        aria-hidden="true"
+                      />
+                    </div>
+                    <p className="mt-6 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                      University
+                    </p>
+                    <h3 className="mt-2 text-xl font-semibold text-foreground">{university.name}</h3>
+                    <p className="mt-2 text-sm text-muted-foreground">Browse programs</p>
+                  </Card>
+                </Link>
+              ))}
+            </div>
+          </section>
         )}
       </div>
     </section>

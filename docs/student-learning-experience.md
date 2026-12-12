@@ -7,12 +7,13 @@ the known limitations of the current V1 viewers.
 
 | Route | Purpose |
 | --- | --- |
-| `/academics` | Published university + program cards |
-| `/academics/:program` | Program → published semesters |
-| `/academics/:program/semester/:semester` | Semester → published subjects |
-| `/academics/:program/semester/:semester/subject/:subject` | Subject → published units |
-| `/academics/:program/semester/:semester/subject/:subject/unit/:unit` | Unit → published learning materials |
-| `/academics/:program/semester/:semester/subject/:subject/unit/:unit/material/:material` | **Material viewer** (video, PDF, external resource) |
+| `/academics` | Start page: all published universities |
+| `/academics/:universitySlug` | University → published programs |
+| `/academics/:universitySlug/:programSlug` | Program → published semesters |
+| `/academics/:universitySlug/:programSlug/semester/:semesterSlug` | Semester → published subjects |
+| `/academics/:universitySlug/:programSlug/semester/:semesterSlug/subject/:subjectSlug` | Subject → published units |
+| `/academics/:universitySlug/:programSlug/semester/:semesterSlug/subject/:subjectSlug/unit/:unitSlug` | Unit → published learning materials |
+| `/academics/:universitySlug/:programSlug/semester/:semesterSlug/subject/:subjectSlug/unit/:unitSlug/material/:materialSlug` | **Material viewer** (video, PDF, external resource) |
 | `/login` | Email and password sign in, with a forgot-password link |
 | `/register` | Create an account, then confirm the email |
 | `/forgot-password` | Request a password-reset email |
@@ -20,6 +21,17 @@ the known limitations of the current V1 viewers.
 | `/auth/confirm` | Email confirmation landing page and resend form |
 | `/dashboard` | Signed-in student home: profile summary, name editing, real semester entry points, sign out, admin link for admins |
 | `/admin…` | Admin console (unchanged this milestone) |
+
+Every academic path starts with the university slug, because a program slug is
+only unique inside one university. Two universities may both publish
+`b-com-general`. Breadcrumbs show Academic Learning → University → Program →
+Semester → Subject → Unit, and every level except the current page is a link.
+
+Links written before the university slug was part of the URL (for example
+`/academics/b-com-general/semester/semester-1`) still work: the app resolves the
+program slug across published universities and redirects to the canonical path.
+If two universities publish the same program slug, the page asks the visitor to
+choose a university instead of guessing.
 
 Every level renders a breadcrumb trail, loading skeleton, error state with
 retry, and an honest empty state. Page titles follow the current entity.
@@ -240,7 +252,8 @@ Names only — values belong in `.env`, never in the repository:
 
 Signed out, fresh browser:
 
-1. `/academics` → University of Madras + B.Com General from the database.
+1. `/academics` → every published university from the database. Open
+   University of Madras → B.Com General.
 2. Program → six semesters; count line matches the list.
 3. Semester 1 → six subjects; `Financial Accounting 1` and `Basic Communication`
    show “No units yet” badges, and opening either shows “Units coming soon”

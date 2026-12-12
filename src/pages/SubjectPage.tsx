@@ -8,29 +8,33 @@ import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { getCatalogErrorMessage, getSubjectWithUnits } from '@/services/catalogService'
+import { programPath, semesterPath, unitPath, universityPath } from '@/routes/academicPaths'
 
 export function SubjectPage() {
   const {
-    program: programSlug,
-    semester: semesterSlug,
-    subject: subjectSlug,
+    universitySlug,
+    programSlug,
+    semesterSlug,
+    subjectSlug,
   } = useParams<{
-    program: string
-    semester: string
-    subject: string
+    universitySlug: string
+    programSlug: string
+    semesterSlug: string
+    subjectSlug: string
   }>()
   const { data, loading, error, reload } = useAsyncData(
     () =>
-      programSlug && semesterSlug && subjectSlug
-        ? getSubjectWithUnits('university-of-madras', programSlug, semesterSlug, subjectSlug)
+      universitySlug && programSlug && semesterSlug && subjectSlug
+        ? getSubjectWithUnits(universitySlug, programSlug, semesterSlug, subjectSlug)
         : Promise.resolve(null),
-    [programSlug, semesterSlug, subjectSlug],
+    [universitySlug, programSlug, semesterSlug, subjectSlug],
   )
 
-  // Only trust data that belongs to this exact program + semester + subject, so
-  // a slow new route can never render the previous subject's content.
+  // Only trust data that belongs to this exact university + program + semester
+  // + subject, so a slow new route can never render the previous subject.
   const subjectContext =
     data &&
+    data.university.slug === universitySlug &&
     data.program.slug === programSlug &&
     data.semester.slug === semesterSlug &&
     data.subject.slug === subjectSlug
@@ -43,9 +47,10 @@ export function SubjectPage() {
       : 'Subject | EduIntern Voyage'
   }, [subjectContext])
 
-  const semesterPath = programSlug && semesterSlug
-    ? `/academics/${programSlug}/semester/${semesterSlug}`
-    : '/academics'
+  const semesterHref =
+    universitySlug && programSlug && semesterSlug
+      ? semesterPath(universitySlug, programSlug, semesterSlug)
+      : '/academics'
 
   if (!loading && !error && !subjectContext) {
     return (
@@ -53,7 +58,7 @@ export function SubjectPage() {
         headingId="subject-not-found-heading"
         title="Subject not found"
         description="We could not find that subject in this semester. Return to the semester to choose an available subject."
-        backTo={semesterPath}
+        backTo={semesterHref}
         backLabel="Back to the semester"
       />
     )
@@ -67,10 +72,17 @@ export function SubjectPage() {
           items={[
             { label: 'Academic Learning', to: '/academics' },
             {
-              label: subjectContext?.program.name ?? 'Program',
-              to: programSlug ? `/academics/${programSlug}` : '/academics',
+              label: subjectContext?.university.name ?? 'University',
+              to: universitySlug ? universityPath(universitySlug) : '/academics',
             },
-            { label: subjectContext?.semester.title ?? 'Semester', to: semesterPath },
+            {
+              label: subjectContext?.program.name ?? 'Program',
+              to:
+                universitySlug && programSlug
+                  ? programPath(universitySlug, programSlug)
+                  : '/academics',
+            },
+            { label: subjectContext?.semester.title ?? 'Semester', to: semesterHref },
             { label: subjectContext?.subject.title ?? 'Subject' },
           ]}
         />
@@ -151,7 +163,11 @@ export function SubjectPage() {
                 return (
                   <Link
                     key={unit.id}
-                    to={`${semesterPath}/subject/${subjectSlug}/unit/${unit.slug}`}
+                    to={
+                      universitySlug && programSlug && semesterSlug && subjectSlug
+                        ? unitPath(universitySlug, programSlug, semesterSlug, subjectSlug, unit.slug)
+                        : '/academics'
+                    }
                     aria-label={`Explore ${unit.title}, ${materialLabel}`}
                     className="group rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
                   >

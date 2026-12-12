@@ -7,17 +7,24 @@ import { Skeleton } from '@/components/common/skeleton'
 import { Card } from '@/components/ui/card'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { getCatalogErrorMessage, getProgramWithSemesters } from '@/services/catalogService'
+import { semesterPath, universityPath } from '@/routes/academicPaths'
 
 export function ProgramPage() {
-  const { program: programSlug } = useParams<{ program: string }>()
+  const { universitySlug, programSlug } = useParams<{ universitySlug: string; programSlug: string }>()
   const { data, loading, error, reload } = useAsyncData(
-    () => (programSlug ? getProgramWithSemesters('university-of-madras', programSlug) : Promise.resolve(null)),
-    [programSlug],
+    () =>
+      universitySlug && programSlug
+        ? getProgramWithSemesters(universitySlug, programSlug)
+        : Promise.resolve(null),
+    [universitySlug, programSlug],
   )
 
-  // Only trust data that belongs to the program in the URL, so a slow new route
-  // can never render the previous program's content.
-  const program = data && data.slug === programSlug ? data : null
+  // Only trust data that belongs to the program and university in the URL, so
+  // a slow new route can never render the previous program's content.
+  const program =
+    data && data.slug === programSlug && data.university.slug === universitySlug ? data : null
+
+  const backTo = universitySlug ? universityPath(universitySlug) : '/academics'
 
   useEffect(() => {
     document.title = program ? `${program.name} | EduIntern Voyage` : 'Program | EduIntern Voyage'
@@ -29,8 +36,8 @@ export function ProgramPage() {
         headingId="program-not-found-heading"
         title="Program not found"
         description="We could not find that program. Return to the academic structure to choose an available program."
-        backTo="/academics"
-        backLabel="Back to academic learning"
+        backTo={backTo}
+        backLabel="Back to the university"
       />
     )
   }
@@ -42,6 +49,7 @@ export function ProgramPage() {
           className="mb-10"
           items={[
             { label: 'Academic Learning', to: '/academics' },
+            { label: program?.university.name ?? 'University', to: backTo },
             { label: program?.name ?? 'Program' },
           ]}
         />
@@ -56,7 +64,7 @@ export function ProgramPage() {
               <h1 id="program-page-heading" className="text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
                 {loading ? <Skeleton className="h-10 w-64" /> : program?.name ?? 'Program not found'}
               </h1>
-              {program && <p className="mt-2 text-base font-medium text-primary">University of Madras</p>}
+              {program && <p className="mt-2 text-base font-medium text-primary">{program.university.name}</p>}
             </div>
           </div>
           <p className="mt-6 max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg sm:leading-8">
@@ -108,7 +116,7 @@ export function ProgramPage() {
               {program?.semesters?.map((semester) => (
                 <Link
                   key={semester.id}
-                  to={`/academics/${program?.slug}/semester/${semester.slug}`}
+                  to={semesterPath(program.university.slug, program.slug, semester.slug)}
                   aria-label={`Explore ${semester.title}`}
                   className="group rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
                 >
