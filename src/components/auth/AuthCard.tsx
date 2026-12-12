@@ -1,4 +1,4 @@
-import { Eye, EyeOff } from 'lucide-react'
+import { Eye, EyeOff, LoaderCircle } from 'lucide-react'
 import type { FormEvent, ReactNode } from 'react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -17,6 +17,9 @@ interface AuthCardProps {
   footerLinkTo: string
   children: ReactNode
   onSubmit: (event: FormEvent<HTMLFormElement>) => void
+  isSubmitting?: boolean
+  errorMessage?: string
+  successMessage?: string
 }
 
 export function AuthCard({
@@ -29,6 +32,9 @@ export function AuthCard({
   footerLinkTo,
   children,
   onSubmit,
+  isSubmitting = false,
+  errorMessage,
+  successMessage,
 }: AuthCardProps) {
   return (
     <Card className="w-full max-w-md border-border/80 bg-card/85 p-6 shadow-md backdrop-blur-sm sm:p-8">
@@ -38,10 +44,26 @@ export function AuthCard({
         <p className="mt-4 text-sm leading-6 text-muted-foreground">{description}</p>
       </div>
 
-      <form className="mt-8 space-y-5" onSubmit={onSubmit} noValidate>
+      <form className="mt-8 space-y-5" onSubmit={onSubmit}>
         {children}
-        <button type="submit" className={cn(buttonVariants({ size: 'lg' }), 'w-full')}>
-          {submitLabel}
+        {errorMessage && (
+          <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm leading-6 text-destructive-foreground">
+            {errorMessage}
+          </p>
+        )}
+        {successMessage && (
+          <p role="status" className="rounded-lg border border-primary/40 bg-primary/10 px-3 py-2 text-sm leading-6 text-foreground">
+            {successMessage}
+          </p>
+        )}
+        <button
+          type="submit"
+          disabled={isSubmitting}
+          aria-busy={isSubmitting}
+          className={cn(buttonVariants({ size: 'lg' }), 'w-full')}
+        >
+          {isSubmitting && <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />}
+          {isSubmitting ? 'Please wait...' : submitLabel}
         </button>
       </form>
 

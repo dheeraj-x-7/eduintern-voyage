@@ -1,19 +1,49 @@
 import type { FormEvent } from 'react'
 import { useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { AuthCard, FieldLabel, PasswordField } from '@/components/auth/AuthCard'
 import { Input } from '@/components/ui/input'
+import { returnPathFromState } from '@/features/auth/returnPath'
+import { useAuth } from '@/features/auth/useAuth'
+import { getAuthErrorMessage } from '@/services/authService'
 
 export function RegisterPage() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [errorMessage, setErrorMessage] = useState('')
+  const [successMessage, setSuccessMessage] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const navigate = useNavigate()
+  const location = useLocation()
+  const { signUp } = useAuth()
+
+  // New students land back on whatever page asked them to sign in.
+  const returnTo = returnPathFromState(location.state) ?? '/dashboard'
 
   useEffect(() => {
     document.title = 'Create Account | EduIntern Voyage'
   }, [])
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    setErrorMessage('')
+    setSuccessMessage('')
+    setIsSubmitting(true)
+
+    try {
+      const { session } = await signUp(name, email, password)
+
+      if (session) {
+        navigate(returnTo, { replace: true })
+      } else {
+        setSuccessMessage('Your account was created. Check your email to confirm your account before signing in.')
+      }
+    } catch (error) {
+      setErrorMessage(getAuthErrorMessage(error))
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -27,6 +57,9 @@ export function RegisterPage() {
         footerLinkLabel="Sign in"
         footerLinkTo="/login"
         onSubmit={handleSubmit}
+        isSubmitting={isSubmitting}
+        errorMessage={errorMessage}
+        successMessage={successMessage}
       >
         <div>
           <FieldLabel htmlFor="register-name">Name</FieldLabel>

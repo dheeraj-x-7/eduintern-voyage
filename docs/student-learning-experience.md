@@ -1,0 +1,208 @@
+# Student learning experience — EduIntern Voyage
+
+How the student journey is wired today: navigation, materials, access rules and
+the known limitations of the current V1 viewers.
+
+## 1. Routes
+
+| Route | Purpose |
+| --- | --- |
+| `/academics` | Published university + program cards |
+| `/academics/:program` | Program → published semesters |
+| `/academics/:program/semester/:semester` | Semester → published subjects |
+| `/academics/:program/semester/:semester/subject/:subject` | Subject → published units |
+| `/academics/:program/semester/:semester/subject/:subject/unit/:unit` | Unit → published learning materials |
+| `/academics/:program/semester/:semester/subject/:subject/unit/:unit/material/:material` | **Material viewer** (video, PDF, external resource) |
+| `/dashboard` | Signed-in student home: profile summary, real semester entry points, sign out, admin link for admins |
+| `/admin…` | Admin console (unchanged this milestone) |
+
+Every level renders a breadcrumb trail, loading skeleton, error state with
+retry, and an honest empty state. Page titles follow the current entity.
+An invalid program, semester, subject, unit or material slug shows a
+“not found” message with a back link, while a valid entity with no published
+children shows an empty state (for example “Units coming soon”).
+
+Cards on the semester page show each subject's published unit count, cards on
+the subject page show each unit's published material count, and the unit page
+header shows its own material count. Counts come from the database rows, never
+from hard-coded values.
+
+Unit pages end with Previous/Next unit links inside the same subject. The first
+unit has no Previous link, the last has no Next link, and a subject with one
+unit shows no navigation section.
+
+## 2. Material access model
+
+Authorization is decided by the database, not by these pages:
+
+- **`access_level = 'public'`** — visible and openable by anyone, signed in or not.
+- **`access_level = 'registered'`** — the card is listed for signed-out visitors
+  with a “Sign in to open” badge. Opening it sends the visitor to `/login` and
+  returns them to the exact material after sign-in (`returnPathFromState`).
+  Signed-in students reach the viewer; the database still decides whether the
+  file path is released.
+- **`access_level = 'premium'`** — listed as “Planned for a future version”.
+  There are no payments, no premium unlocks and no bypass.
+
+Frontend gating is presentation only. A student cannot gain access by editing
+the page or calling the viewer directly:
+
+- `learning_materials.url` is **not readable by client roles at all** once
+  migration 0005 is applied. Catalogue responses carry metadata only.
+- A link destination is resolved with `public.material_link_url(id)`, which
+  re-checks the published hierarchy and the access level for the caller. An
+  anonymous visitor gets `null` for a registered-only material, even when
+  querying the API directly.
+- Uploaded files resolve through `public.material_storage_path()` and
+  short-lived signed URLs issued under Storage RLS.
+- Premium material resolves to `null` for students (admins keep a preview so
+  they can manage it).
+
+Until migration 0005 is applied, the app falls back to the old behaviour for
+**public** links so playback keeps working; registered-only links stay metadata-
+only because the fallback is limited to `access_level = 'public'`.
+
+## 3. YouTube strategy
+
+`src/features/materials/youtube.ts` parses stored URLs:
+
+- Accepted hosts: `youtube.com`, `m.youtube.com`, `music.youtube.com`,
+  `youtube-nocookie.com`, `youtu.be` (http/https only).
+- Accepted forms: `youtu.be/<id>`, `/watch?v=<id>`, `/shorts/<id>`,
+  `/embed/<id>`, `/live/<id>`, `/v/<id>`, and `/playlist?list=<id>`.
+- Ids are validated (`11` characters for videos, `10–64` for playlists) and the
+  embed URL is rebuilt from the validated id — the stored string is never used
+  as markup.
+- Embeds use the privacy-enhanced `www.youtube-nocookie.com` domain with
+  `rel=0`, and the player is a responsive 16:9 iframe with a loading state, a
+  title for assistive technology and fullscreen support.
+- Playlists embed through `videoseries?list=<id>`.
+- A non-YouTube video URL is never iframed: it renders a short explanation and
+  an explicit “Watch video” action that opens the source site. Only `http(s)`
+  URLs are ever offered as links.
+- An “Open on YouTube” action is available for every embedded video, which also
+  covers region/embedding restrictions.
+
+## 4. PDF and uploaded-file strategy
+
+No PDF library is installed; the browser's native PDF renderer is used.
+
+- The material id is resolved with `public.material_storage_path(id)`, which
+  enforces published hierarchy + access level.
+- The returned object path is exchanged for a signed URL valid for **five
+  minutes**. The URL lives only in component state — never in `localStorage`,
+  logs or the address bar.
+- The signed URL is not re-signed on a timer while the reader stays on the page,
+  because replacing it would reload the document or video and lose the reading
+  position or playback. A link that is about to expire (within one minute) is
+  renewed when the tab becomes visible again, and the viewer's **Reload**
+  control re-requests both the path and the URL at any time. A session that
+  stays visible for more than five minutes keeps the original link until the
+  reload action or visibility check renews it.
+- “Open in new tab” uses the same temporary signed URL. It exists because some
+  mobile browsers (notably iOS Safari) refuse to render PDFs inline; it is not a
+  permanent public link and is not a download feature.
+- The Download control shows the existing planned-feature message. The reader is
+  explicitly described as view-only, not as DRM.
+- Uploaded videos play through a signed URL in a native `<video>` element with
+  loading, error and retry states.
+
+### Storage read policy — fixed by migration 0005
+
+`public.can_access_protected_material(p_bucket, p_name)` used to compare
+`lm.storage_path = p_bucket || '/' || p_name`, but the app stores the object name
+only (`units/<unit-id>/<slug>/<file>`), which is exactly what Storage passes as
+`name`. Verified against PostgreSQL: the old function returned **false** for a
+correctly uploaded file, so Storage RLS denied signed-URL creation for
+non-admin users.
+
+Migration `0005_material_access_security_fixes.sql` replaces the function so the
+comparison accepts the object name the app actually stores (and still accepts a
+bucket-prefixed path written by other tooling). Every access rule is unchanged:
+published material, published unit/subject/semester/program/university, and
+`public` for everyone / `registered` for signed-in users / never premium.
+
+**The fix only takes effect once the owner applies 0005.** Until then, uploading
+a PDF works and admin preview works, but a student opening it sees the viewer's
+friendly “file not available” state.
+
+### Other known limitations
+
+- Before 0005 is applied, the viewer logs one failed `rpc/material_link_url`
+  request (404, function missing) per link material and uses the transitional
+  public-link fallback. Both disappear once the migration is applied; the
+  fallback branch in `catalogService.getMaterialLinkUrl` can then be deleted.
+- `youtube-nocookie.com` still loads Google resources; it reduces, not removes,
+  tracking.
+- Very large uploaded videos may buffer slowly; signed URLs support range
+  requests, so seeking works in modern browsers.
+
+## 5. Catalogue reads
+
+Every academic listing selects published rows only. `src/services/catalogService.ts`
+validates the route ancestry with one request per step, not one per level:
+
+- **Program page** — one read returns the published program with its university
+  embedded (`universities!inner`), then one read returns its published
+  semesters. The university is no longer read twice.
+- **Semester, subject, unit and viewer pages** — one read returns the published
+  semester with its published program and university embedded, filtered by all
+  three slugs. The page then reads the subjects of that semester.
+- **Semester page** — one extra batched read counts published units per subject
+  for the badges.
+- **Subject page** — the page reads its units, and one extra batched read counts
+  published materials per unit for the badges.
+- **Unit and viewer pages** — these do not read the per-unit material counts.
+  The unit page uses the material list it already loads, and the viewer shows
+  one material. Both still read the subject's published units, which the unit
+  page reuses for its Previous/Next links.
+
+Counts stay batched: one filtered read per listing returns only the foreign key
+of the published rows, so a badge never costs one request per card.
+
+Previous/Next unit links reuse the ordered published unit list that the subject
+read already loaded, so navigation sends no extra request.
+
+Each page ignores data whose slugs do not match the URL, so a slow route change
+can never render or navigate from the previous page's data. No catalogue read
+selects `url` or `storage_path`; those values are released only by the
+access-checked functions described in section 2.
+
+## 6. Environment variables
+
+Names only — values belong in `.env`, never in the repository:
+
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_PUBLISHABLE_KEY`
+
+## 7. Manual testing checklist
+
+Signed out, fresh browser:
+
+1. `/academics` → University of Madras + B.Com General from the database.
+2. Program → six semesters; count line matches the list.
+3. Semester 1 → six subjects; `Financial Accounting 1` and `Basic Communication`
+   show “No units yet” badges, and opening either shows “Units coming soon”
+   (real empty state, not an error).
+4. `English 1` → two units → Unit 1 → five materials, including a playlist.
+5. Open a video material → it plays **inside** the viewer (no new tab), with
+   breadcrumbs and “Back to Unit 1”.
+6. `Principles of Management` Unit 1 → “10 mark Part 1” embeds; the 2-mark video
+   embeds too.
+7. `Principles of Management` units 1–5 → Previous/Next links move through the
+   ordered units; Unit 1 has no Previous link and Unit 5 has no Next link.
+8. Invalid academic URL (program, semester, subject, unit or material) → “not
+   found” message with a back link, not a blank page.
+9. Browser console: no errors, no signed URLs printed.
+
+Signed in (student): repeat 5–7; registered-only materials (when any exist) open
+without a redirect.
+
+Admin: `/admin` works, publishing a material makes it appear on the unit page on
+the next visit.
+
+## 8. Verification status
+
+Automated and browser checks performed for this milestone are listed in the
+milestone report. Anything requiring a real student or admin session was **not**
+claimed as tested.

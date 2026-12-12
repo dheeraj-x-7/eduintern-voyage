@@ -1,18 +1,46 @@
 import type { FormEvent } from 'react'
 import { useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { AuthCard, FieldLabel, PasswordField } from '@/components/auth/AuthCard'
 import { Input } from '@/components/ui/input'
+import { returnPathFromState } from '@/features/auth/returnPath'
+import { useAuth } from '@/features/auth/useAuth'
+import { getAuthErrorMessage } from '@/services/authService'
 
 export function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [errorMessage, setErrorMessage] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const navigate = useNavigate()
+  const location = useLocation()
+  const { signIn } = useAuth()
+
+  // Return the student to the protected material (or page) they asked for.
+  const returnTo = returnPathFromState(location.state) ?? '/dashboard'
 
   useEffect(() => {
     document.title = 'Sign In | EduIntern Voyage'
   }, [])
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    setErrorMessage('')
+    setIsSubmitting(true)
+
+    try {
+      const { session } = await signIn(email, password)
+
+      if (session) {
+        navigate(returnTo, { replace: true })
+      } else {
+        setErrorMessage('We could not confirm your session. Please try again.')
+      }
+    } catch (error) {
+      setErrorMessage(getAuthErrorMessage(error))
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -26,6 +54,8 @@ export function LoginPage() {
         footerLinkLabel="Create one"
         footerLinkTo="/register"
         onSubmit={handleSubmit}
+        isSubmitting={isSubmitting}
+        errorMessage={errorMessage}
       >
         <div>
           <FieldLabel htmlFor="login-email">Email</FieldLabel>

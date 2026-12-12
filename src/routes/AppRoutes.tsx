@@ -12,15 +12,32 @@ import { RegisterPage } from '@/pages/RegisterPage'
 import { SemesterPage } from '@/pages/SemesterPage'
 import { SubjectPage } from '@/pages/SubjectPage'
 import { UnitPage } from '@/pages/UnitPage'
+import { DashboardPage } from '@/pages/DashboardPage'
+import { MaterialViewerPage } from '@/pages/MaterialViewerPage'
+import { ProgramPage } from '@/pages/ProgramPage'
+import { AdminDashboardPage } from '@/pages/admin/AdminDashboardPage'
+import { AdminMaterialsPage } from '@/pages/admin/AdminMaterialsPage'
+import { AdminProgramsPage } from '@/pages/admin/AdminProgramsPage'
+import { AdminSemestersPage } from '@/pages/admin/AdminSemestersPage'
+import { AdminSubjectsPage } from '@/pages/admin/AdminSubjectsPage'
+import { AdminUniversitiesPage } from '@/pages/admin/AdminUniversitiesPage'
+import {
+  AdminMaterialsEntryPage,
+  AdminProgramsEntryPage,
+  AdminSemestersEntryPage,
+  AdminSubjectsEntryPage,
+  AdminUnitsEntryPage,
+} from '@/pages/admin/AdminSectionEntryPage'
+import { AdminUnitsPage } from '@/pages/admin/AdminUnitsPage'
 import { PlaceholderPage } from '@/routes/PlaceholderPage'
+import { ProtectedRoute } from '@/routes/ProtectedRoute'
+import { AdminRoute } from '@/routes/AdminRoute'
 
 const routePlaceholders = [
-  { path: '/academics/:program', title: 'Academic program' },
   { path: '/courses', title: 'Courses' },
   { path: '/internships', title: 'Internships' },
   { path: '/about', title: 'About EduIntern Voyage' },
   { path: '/contact', title: 'Contact' },
-  { path: '/dashboard', title: 'Dashboard' },
 ]
 
 export function AppRoutes() {
@@ -43,6 +60,15 @@ export function AppRoutes() {
       <Route path="/academics" element={<AcademicsPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+      <Route
+        path="/dashboard"
+        element={
+          <ProtectedRoute>
+            <DashboardPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route path="/academics/:program" element={<ProgramPage />} />
       <Route path="/academics/:program/semester/:semester" element={<SemesterPage />} />
       <Route
         path="/academics/:program/semester/:semester/subject/:subject"
@@ -51,6 +77,106 @@ export function AppRoutes() {
       <Route
         path="/academics/:program/semester/:semester/subject/:subject/unit/:unit"
         element={<UnitPage />}
+      />
+      <Route
+        path="/academics/:program/semester/:semester/subject/:subject/unit/:unit/material/:material"
+        element={<MaterialViewerPage />}
+      />
+      <Route
+        path="/admin"
+        element={
+          <AdminRoute>
+            <AdminDashboardPage />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/universities"
+        element={
+          <AdminRoute>
+            <AdminUniversitiesPage />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/programs"
+        element={
+          <AdminRoute>
+            <AdminProgramsEntryPage />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/semesters"
+        element={
+          <AdminRoute>
+            <AdminSemestersEntryPage />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/subjects"
+        element={
+          <AdminRoute>
+            <AdminSubjectsEntryPage />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/units"
+        element={
+          <AdminRoute>
+            <AdminUnitsEntryPage />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/materials"
+        element={
+          <AdminRoute>
+            <AdminMaterialsEntryPage />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/universities/:universityId/programs"
+        element={
+          <AdminRoute>
+            <AdminProgramsPage />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/universities/:universityId/programs/:programId/semesters"
+        element={
+          <AdminRoute>
+            <AdminSemestersPage />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/universities/:universityId/programs/:programId/semesters/:semesterId/subjects"
+        element={
+          <AdminRoute>
+            <AdminSubjectsPage />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/universities/:universityId/programs/:programId/semesters/:semesterId/subjects/:subjectId/units"
+        element={
+          <AdminRoute>
+            <AdminUnitsPage />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/universities/:universityId/programs/:programId/semesters/:semesterId/subjects/:subjectId/units/:unitId/materials"
+        element={
+          <AdminRoute>
+            <AdminMaterialsPage />
+          </AdminRoute>
+        }
       />
       {routePlaceholders.map((route) => (
         <Route

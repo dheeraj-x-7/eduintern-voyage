@@ -1,75 +1,51 @@
-# React + TypeScript + Vite
+# EduIntern Voyage
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A focused learning platform for B.Com General students at the University of
+Madras, built as a database-backed academic catalogue with an in-app learning
+experience.
 
-Currently, two official plugins are available:
+## Stack
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- React 19 + TypeScript + Vite
+- Tailwind CSS v4 with shadcn/ui-style components (`src/components/ui`)
+- React Router
+- Lucide icons
+- Supabase (PostgreSQL, Auth, private Storage)
 
-## React Compiler
+## Scripts
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+npm install
+npm run dev      # local development server
+npm run build    # tsc -b && vite build
+npm run lint     # eslint .
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+## Environment
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+Create `.env` from `.env.example` and set the two public Supabase values:
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_PUBLISHABLE_KEY`
 
-```
+Never place the service-role key, database password or any secret in a `VITE_*`
+variable — those are shipped to the browser.
+
+## Supabase setup
+
+1. [docs/supabase-content-setup.md](docs/supabase-content-setup.md) — migrations,
+   Storage bucket, promoting the first admin, verification checklist.
+2. [docs/student-learning-experience.md](docs/student-learning-experience.md) —
+   student routes, material access rules, PDF/YouTube strategy, known
+   limitations and manual test plan.
+
+## Structure
+
+| Path | Contents |
+| --- | --- |
+| `src/pages` | Route-level screens (academic hierarchy, viewer, dashboard, admin) |
+| `src/components` | Reusable UI, academic chrome, material viewers |
+| `src/features` | Auth context, material access helpers (YouTube parsing, signed URLs) |
+| `src/services` | Supabase data access (catalogue, admin, profile, auth) |
+| `src/routes` | Router, guards, material card routing |
+| `supabase/migrations` | Schema, RLS, seed and Storage policies |
