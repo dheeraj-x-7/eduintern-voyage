@@ -485,6 +485,7 @@ function MaterialCard({
         title: (editValues.title ?? '').trim(),
         slug: (editValues.slug ?? '').trim(),
         label: editValues.label ? editValues.label.trim() || null : null,
+        sourceType: material.sourceType,
         url: material.sourceType === 'link' ? (editValues.url ?? '').trim() || null : null,
         accessLevel: editValues.accessLevel as 'public' | 'registered' | 'premium',
         status: editValues.status as 'draft' | 'published',
@@ -499,6 +500,7 @@ function MaterialCard({
       .then(() => {
         onSuccess(`"${editValues.title}" updated.`)
         setEditing(false)
+        setReplaceFile(null)
         onReload()
       })
       .catch((reason: unknown) => onError(getAdminErrorMessage(reason)))

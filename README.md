@@ -21,6 +21,16 @@ npm run build    # tsc -b && vite build
 npm run lint     # eslint .
 ```
 
+## Deploy (Vercel)
+
+Vercel runs `npm run build` and serves `dist/`. The app uses `BrowserRouter`, so
+a nested address has no file of its own. `vercel.json` rewrites unknown
+addresses to `/index.html`, and the router then shows the right page on a
+refresh or a direct link. Real files in `dist/` are still served as they are.
+
+Set the two `VITE_SUPABASE_*` values in the Vercel project environment. Do not
+commit `.env`.
+
 ## Environment
 
 Create `.env` from `.env.example` and set the two public Supabase values:

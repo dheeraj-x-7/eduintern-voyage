@@ -438,36 +438,88 @@ export async function updateMaterial(
   patch: UpdateMaterialInput,
   options?: { existingStoragePath?: string; replaceWithFile?: File; unitId?: string; slug?: string },
 ): Promise<AdminLearningMaterial> {
-  let storagePath = options?.existingStoragePath ?? null
+  // Read the saved row first. The row is the source of truth, so a title or
+  // status edit can never turn a stored file into a link (or the reverse).
+  const current = await getAdminMaterialDetail(id)
+  const sourceType: LearningMaterialSource = patch.sourceType ?? current.sourceType
+  const existingStoragePath = current.storagePath ?? options?.existingStoragePath ?? null
 
-  if (options?.replaceWithFile && options.unitId && options.slug) {
-    const nextPath = await uploadMaterialFile(options.unitId, options.slug, options.replaceWithFile)
-    if (storagePath) await removeStorageObject(storagePath)
-    storagePath = nextPath
+  const merged: MaterialInput = {
+    title: patch.title ?? current.title,
+    slug: patch.slug ?? current.slug,
+    description: patch.description ?? current.description ?? null,
+    label: patch.label ?? current.label ?? null,
+    kind: patch.kind ?? current.kind,
+    sourceType,
+    url: patch.url ?? current.url ?? null,
+    accessLevel: patch.accessLevel ?? current.accessLevel,
+    status: patch.status ?? current.status,
   }
 
-  ensureMaterialShape(
-    {
-      title: patch.title ?? '',
-      slug: patch.slug ?? options?.slug ?? '',
-      description: patch.description ?? null,
-      label: patch.label ?? null,
-      kind: patch.kind ?? 'other',
-      sourceType: patch.sourceType ?? 'link',
-      url: patch.url ?? null,
-      accessLevel: patch.accessLevel ?? 'registered',
-      status: patch.status ?? 'draft',
-    },
-    storagePath,
-  )
+  // Validate before any Storage work, so a rejected patch uploads nothing and
+  // deletes nothing.
+  if (sourceType === 'link') {
+    ensureMaterialShape(merged, null)
+  } else if (!existingStoragePath && !options?.replaceWithFile) {
+    throw new AdminActionError('File materials need an uploaded file.')
+  }
+
+  if (options?.replaceWithFile && sourceType !== 'file') {
+    throw new AdminActionError('Link materials cannot store an uploaded file. Create a protected upload instead.')
+  }
+
+  let replacementPath: string | null = null
+  if (options?.replaceWithFile) {
+    if (!options.unitId || !options.slug) {
+      throw new AdminActionError('The replacement file needs a unit and a slug.')
+    }
+    replacementPath = await uploadMaterialFile(
+      options.unitId,
+      merged.slug || options.slug,
+      options.replaceWithFile,
+    )
+  }
+
+  const storagePath = replacementPath ?? existingStoragePath
 
   const client = getSupabaseClient()
   const { error } = await client
     .from('learning_materials')
-    .update({ ...patch, ...(patch.sourceType === 'file' ? { storage_path: storagePath } : {}) })
+    .update({
+      title: merged.title,
+      slug: merged.slug,
+      description: merged.description,
+      label: merged.label,
+      kind: merged.kind,
+      source_type: merged.sourceType,
+      url: sourceType === 'link' ? merged.url : null,
+      access_level: merged.accessLevel,
+      status: merged.status,
+      ...(sourceType === 'file' ? { storage_path: storagePath } : {}),
+    })
     .eq('id', id)
 
-  mapError(error)
+  if (error) {
+    // The old row still points at the old file. Remove the unused new upload
+    // so a failed save leaves no orphan object behind.
+    if (replacementPath) {
+      try {
+        await removeStorageObject(replacementPath)
+      } catch {
+        // The database update already failed; report that error instead.
+      }
+    }
+    mapError(error)
+  }
+
+  // Delete the previous file only after the database points at the new one.
+  if (replacementPath && existingStoragePath && existingStoragePath !== replacementPath) {
+    try {
+      await removeStorageObject(existingStoragePath)
+    } catch {
+      // The new file is already live; a leftover old object must not fail the save.
+    }
+  }
 
   return getAdminMaterialDetail(id)
 }
