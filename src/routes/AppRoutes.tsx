@@ -53,6 +53,10 @@ const UnitPage = lazy(() => import('@/pages/UnitPage').then((module) => ({ defau
 const MaterialViewerPage = lazy(() =>
   import('@/pages/MaterialViewerPage').then((module) => ({ default: module.MaterialViewerPage })),
 )
+const AboutPage = lazy(() => import('@/pages/AboutPage').then((module) => ({ default: module.AboutPage })))
+const ContactPage = lazy(() =>
+  import('@/pages/ContactPage').then((module) => ({ default: module.ContactPage })),
+)
 
 // The admin console stays out of the student bundle. Its pages share one chunk
 // group through the admin services and the shared admin list component.
@@ -96,8 +100,6 @@ const AdminUnitsEntryPage = lazy(() =>
 const routePlaceholders = [
   { path: '/courses', title: 'Courses' },
   { path: '/internships', title: 'Internships' },
-  { path: '/about', title: 'About EduIntern Voyage' },
-  { path: '/contact', title: 'Contact' },
 ]
 
 export function AppRoutes() {
@@ -121,6 +123,8 @@ export function AppRoutes() {
           }
         />
         <Route path="/academics" element={<AcademicsPage />} />
+        <Route path="/about" element={<AboutPage />} />
+        <Route path="/contact" element={<ContactPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />

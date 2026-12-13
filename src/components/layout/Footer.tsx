@@ -6,8 +6,8 @@ const footerLinks = [
   { label: 'Academics', to: '/academics', comingSoon: false },
   { label: 'Courses', to: '/courses', comingSoon: true },
   { label: 'Internships', to: '/internships', comingSoon: true },
-  { label: 'About', to: '/about', comingSoon: true },
-  { label: 'Contact', to: '/contact', comingSoon: true },
+  { label: 'About', to: '/about', comingSoon: false },
+  { label: 'Contact', to: '/contact', comingSoon: false },
 ]
 
 export function Footer() {
