@@ -125,15 +125,18 @@ the page or calling the viewer directly:
 - A link destination is resolved with `public.material_link_url(id)`, which
   re-checks the published hierarchy and the access level for the caller. An
   anonymous visitor gets `null` for a registered-only material, even when
-  querying the API directly.
+  querying the API directly. This function is the **only** route the app uses
+  to read a link destination: no page selects `url` from the table.
 - Uploaded files resolve through `public.material_storage_path()` and
   short-lived signed URLs issued under Storage RLS.
 - Premium material resolves to `null` for students (admins keep a preview so
   they can manage it).
 
-Until migration 0005 is applied, the app falls back to the old behaviour for
-**public** links so playback keeps working; registered-only links stay metadata-
-only because the fallback is limited to `access_level = 'public'`.
+Link resolution fails closed. If `material_link_url` is missing (migration 0005
+not applied) or returns an error, `getMaterialLinkUrl` throws; the viewer then
+shows its “Material unavailable” state with a retry action. The app never falls
+back to reading `learning_materials.url` directly, for public links or any other
+access level.
 
 ## 4. YouTube strategy
 
@@ -201,10 +204,9 @@ friendly “file not available” state.
 
 ### Other known limitations
 
-- Before 0005 is applied, the viewer logs one failed `rpc/material_link_url`
-  request (404, function missing) per link material and uses the transitional
-  public-link fallback. Both disappear once the migration is applied; the
-  fallback branch in `catalogService.getMaterialLinkUrl` can then be deleted.
+- Before 0005 is applied, link materials cannot be opened: the resolver RPC
+  does not exist, so each link material shows the viewer's “Material unavailable”
+  state. There is no fallback to the table. Applying 0005 restores playback.
 - `youtube-nocookie.com` still loads Google resources; it reduces, not removes,
   tracking.
 - Very large uploaded videos may buffer slowly; signed URLs support range

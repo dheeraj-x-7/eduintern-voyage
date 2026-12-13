@@ -543,34 +543,17 @@ export async function createProtectedFileUrl(storagePath: string, expiresIn = 30
  * database function. Returns null when the caller may not follow the link
  * (anonymous on registered material, students on premium material, drafts, or
  * a published material inside an unpublished parent).
+ *
+ * This is the only supported route: `learning_materials.url` is not readable by
+ * client roles, and there is no direct-table fallback. A missing or failing
+ * resolver throws, so the viewer can show a controlled error and fail closed.
  */
-export async function getMaterialLinkUrl(material: {
-  id: string
-  accessLevel: LearningMaterialAccess
-}): Promise<string | null> {
+export async function getMaterialLinkUrl(materialId: string): Promise<string | null> {
   const client = getSupabaseClient()
-  const { data, error } = await client.rpc('material_link_url', { p_material_id: material.id })
+  const { data, error } = await client.rpc('material_link_url', { p_material_id: materialId })
 
-  if (error) {
-    // Transitional bridge: a database that has not applied migration 0005 yet
-    // has no resolver function. Public destinations are not secret and are
-    // still readable there, so public playback keeps working until the owner
-    // runs the migration. Registered and premium material never takes this
-    // path. Safe to delete once 0005 is applied everywhere.
-    if (
-      (error.code === '42883' || error.code === 'PGRST202') &&
-      material.accessLevel === 'public'
-    ) {
-      const legacy = await client.from('learning_materials').select('url').eq('id', material.id).maybeSingle()
-
-      handleSupabaseError(legacy.error)
-
-      const legacyUrl = (legacy.data as { url?: string | null } | null)?.url
-      return typeof legacyUrl === 'string' && legacyUrl !== '' ? legacyUrl : null
-    }
-
-    throw error
-  }
+  // Fail closed: an error from the resolver is reported, never bypassed.
+  handleSupabaseError(error)
 
   return typeof data === 'string' && data !== '' ? data : null
 }

@@ -145,6 +145,12 @@ Any mismatch → check the matching policy in 0002/0004; the policies are the on
 - Premium material is still unavailable in V1; administrators merely keep read
   access for management.
 
+Link destinations are resolved **only** through `material_link_url(id)`. The app
+has no direct-table path: if the function is missing or returns an error, the
+request fails and the viewer shows its “Material unavailable” state with a retry
+action. It never reads `learning_materials.url` as a fallback, so applying 0005 is
+required before link materials open.
+
 Permissions summary:
 
 | Object | anon | authenticated (student) | authenticated (admin) |

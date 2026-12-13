@@ -31,7 +31,6 @@ function initialState(materialId: string | null): InternalState {
  */
 export function useMaterialLinkUrl(material: LearningMaterial | null): MaterialLinkState {
   const materialId = material?.id ?? null
-  const accessLevel = material?.accessLevel ?? null
 
   const [reloadToken, setReloadToken] = useState(0)
   const stateKey = `${materialId ?? 'none'}#${reloadToken}`
@@ -46,11 +45,11 @@ export function useMaterialLinkUrl(material: LearningMaterial | null): MaterialL
   const reload = useCallback(() => setReloadToken((token) => token + 1), [])
 
   useEffect(() => {
-    if (!materialId || !accessLevel) return
+    if (!materialId) return
 
     let cancelled = false
 
-    getMaterialLinkUrl({ id: materialId, accessLevel })
+    getMaterialLinkUrl(materialId)
       .then((url) => {
         if (!cancelled) setState({ url, loading: false, error: null })
       })
@@ -61,7 +60,7 @@ export function useMaterialLinkUrl(material: LearningMaterial | null): MaterialL
     return () => {
       cancelled = true
     }
-  }, [materialId, accessLevel, reloadToken])
+  }, [materialId, reloadToken])
 
   return { ...state, reload }
 }
