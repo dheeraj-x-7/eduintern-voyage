@@ -6,14 +6,23 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/features/auth/useAuth'
 
+// `comingSoon` pages exist as placeholders, so the link says so before the click.
 const navigationItems = [
-  { label: 'Home', to: '/' },
-  { label: 'Academics', to: '/academics' },
-  { label: 'Courses', to: '/courses' },
-  { label: 'Internships', to: '/internships' },
-  { label: 'About', to: '/about' },
-  { label: 'Contact', to: '/contact' },
+  { label: 'Home', to: '/', comingSoon: false },
+  { label: 'Academics', to: '/academics', comingSoon: false },
+  { label: 'Courses', to: '/courses', comingSoon: true },
+  { label: 'Internships', to: '/internships', comingSoon: true },
+  { label: 'About', to: '/about', comingSoon: true },
+  { label: 'Contact', to: '/contact', comingSoon: true },
 ]
+
+function ComingSoonTag() {
+  return (
+    <span className="ml-1.5 rounded-full border border-border/80 bg-secondary/70 px-1.5 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+      Soon
+    </span>
+  )
+}
 
 export function Navbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
@@ -70,6 +79,7 @@ export function Navbar() {
               }
             >
               {item.label}
+              {item.comingSoon && <ComingSoonTag />}
             </NavLink>
           ))}
         </div>
@@ -131,6 +141,7 @@ export function Navbar() {
                 }
               >
                 {item.label}
+                {item.comingSoon && <ComingSoonTag />}
               </NavLink>
             ))}
             {user && (

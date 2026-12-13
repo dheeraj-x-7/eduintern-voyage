@@ -35,6 +35,7 @@ import {
 } from '@/pages/admin/AdminSectionEntryPage'
 import { AdminUnitsPage } from '@/pages/admin/AdminUnitsPage'
 import { PlaceholderPage } from '@/routes/PlaceholderPage'
+import { NotFoundPage } from '@/pages/NotFoundPage'
 import { ProtectedRoute } from '@/routes/ProtectedRoute'
 import { AdminRoute } from '@/routes/AdminRoute'
 
@@ -215,7 +216,7 @@ export function AppRoutes() {
           element={<PlaceholderPage title={route.title} />}
         />
       ))}
-      <Route path="*" element={<PlaceholderPage title="Page not found" />} />
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   )
 }

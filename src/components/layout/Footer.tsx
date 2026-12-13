@@ -1,12 +1,13 @@
 import { Link } from 'react-router-dom'
 
+// `comingSoon` pages exist as placeholders, so the link says so before the click.
 const footerLinks = [
-  { label: 'Home', to: '/' },
-  { label: 'Academics', to: '/academics' },
-  { label: 'Courses', to: '/courses' },
-  { label: 'Internships', to: '/internships' },
-  { label: 'About', to: '/about' },
-  { label: 'Contact', to: '/contact' },
+  { label: 'Home', to: '/', comingSoon: false },
+  { label: 'Academics', to: '/academics', comingSoon: false },
+  { label: 'Courses', to: '/courses', comingSoon: true },
+  { label: 'Internships', to: '/internships', comingSoon: true },
+  { label: 'About', to: '/about', comingSoon: true },
+  { label: 'Contact', to: '/contact', comingSoon: true },
 ]
 
 export function Footer() {
@@ -30,6 +31,11 @@ export function Footer() {
                 className="w-fit rounded text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 {link.label}
+                {link.comingSoon && (
+                  <span className="ml-1.5 rounded-full border border-border/80 bg-secondary/70 px-1.5 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    Soon
+                  </span>
+                )}
               </Link>
             ))}
           </div>
